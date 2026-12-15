@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { countVisit } from '../src/analytics';
+import { countOnResume, countVisit, RESUME_GAP_MS } from '../src/analytics';
 
 const w = window as unknown as { goatcounter?: unknown };
 
@@ -94,5 +94,89 @@ describe('contatore di visite', () => {
     expect(q.hostname).toBe('scodella.goatcounter.com');
     expect(q.searchParams.get('p')).toBe('/hi');
     expect(beacons[0]).not.toMatch(/menu|saved|lang=|names|Anna|Luca|autunnale/);
+  });
+});
+
+describe('ritorno in primo piano', () => {
+  const HOUR = 3_600_000;
+  const visibility = (state: 'visible' | 'hidden') => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
+  let stop = () => {};
+  const sent: Record<string, unknown>[] = [];
+  let lang = 'it';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-15T08:00:00Z'));
+    sent.length = 0;
+    lang = 'it';
+    addScript();
+    fakeGoatCounter(sent);
+    countVisit('it'); // l'apertura: la prima visita
+    stop = countOnResume(() => lang);
+  });
+  afterEach(() => {
+    stop();
+    visibility('visible');
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+    document.head.querySelectorAll('script[data-goatcounter]').forEach((s) => s.remove());
+    delete w.goatcounter;
+    vi.useRealTimers();
+  });
+
+  it('prima di 12 ore non conta di nuovo, anche se la pagina esce e rientra più volte', () => {
+    expect(sent).toHaveLength(1);
+    for (let i = 0; i < 5; i++) {
+      vi.advanceTimersByTime(HOUR);
+      visibility('hidden');
+      visibility('visible');
+    }
+    expect(sent).toHaveLength(1);
+  });
+
+  it('dopo 12 ore al ritorno conta una nuova visita, con la lingua di quel momento e sempre senza query', () => {
+    vi.advanceTimersByTime(RESUME_GAP_MS + 1000);
+    lang = 'hi';
+    visibility('visible');
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toMatchObject({ p: '/hi', q: '' });
+    expect(JSON.stringify(sent[1])).not.toMatch(/menu|saved|lang=|names|Anna|Luca/);
+    // e il conteggio riparte da lì: un altro ritorno subito dopo non conta
+    visibility('visible');
+    expect(sent).toHaveLength(2);
+    vi.advanceTimersByTime(RESUME_GAP_MS);
+    visibility('visible');
+    expect(sent).toHaveLength(3);
+  });
+
+  it('mentre la pagina è in secondo piano non conta, nemmeno dopo molte ore', () => {
+    vi.advanceTimersByTime(30 * HOUR);
+    visibility('hidden');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('con «Do Not Track» nemmeno al ritorno', () => {
+    vi.advanceTimersByTime(RESUME_GAP_MS + 1000);
+    vi.stubGlobal('navigator', { ...navigator, doNotTrack: '1' });
+    visibility('visible');
+    expect(sent).toHaveLength(1);
+    vi.unstubAllGlobals();
+  });
+
+  it('togliere l’ascolto lo ferma', () => {
+    stop();
+    vi.advanceTimersByTime(RESUME_GAP_MS + 1000);
+    visibility('visible');
+    expect(sent).toHaveLength(1);
+  });
+
+  it('get_data si sostituisce una sola volta anche contando più volte', () => {
+    const gc = w.goatcounter as { get_data: unknown };
+    const first = gc.get_data;
+    vi.advanceTimersByTime(RESUME_GAP_MS + 1000);
+    visibility('visible');
+    expect(gc.get_data).toBe(first);
   });
 });

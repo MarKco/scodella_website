@@ -13,7 +13,7 @@ import { initManifest, updateManifest } from './manifest';
 import { isIos, isStandalone } from './platform';
 import { focusKey, restoreFocus } from './focus';
 import { activeMenuId, addProfile, loadPrefs, removeProfile, resetPrefs, savePrefs, setActive, setProfiles, updateProfile, type Prefs, type ThemeChoice } from './prefs';
-import { countVisit } from './analytics';
+import { countOnResume, countVisit } from './analytics';
 import { mergeUrlState } from './startup';
 import { viewChanged, type Period, type Route } from './route';
 import { currentToday, simulatedToday } from './today';
@@ -571,6 +571,7 @@ async function boot(): Promise<void> {
   setupGestures();
   registerSW({ immediate: true });
   countVisit(state.i18n.lang);
+  countOnResume(() => state.i18n.lang);
   // Le lingue diverse da it/en non sono nel precache: alla prima visita il pack si è scaricato prima che il service worker
   // controllasse la pagina, quindi lo si richiede una volta attraverso di lui perché resti disponibile offline.
   navigator.serviceWorker?.addEventListener('controllerchange', () => void loadPack(state.i18n.lang), { once: true });
