@@ -110,6 +110,9 @@ export interface RemoteMessage {
   /** Limiti di versione dell'app Android: il sito non ha versione, ma un `maxVersionCode` marca un messaggio per le vecchie versioni dell'app. */
   minVersionCode?: number | null;
   maxVersionCode?: number | null;
+  /** Notifica dell'app Android (dalla versione 22): il sito non notifica e li ignora. */
+  notifyAt?: number | null;
+  notifyUntil?: number | null;
   active: boolean;
   updatedAt: number;
 }
