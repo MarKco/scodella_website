@@ -2,7 +2,7 @@
 import { addDays, isWeekend, type ISODate } from './dates';
 import { badges, composeDay, DisplayNames, hasFood, sortByCategory, type DayContent, type DishEntry, type Food } from './content';
 import { closureOn, effectiveMoves, effectiveVariations, moveSources, pickText, remoteClosures } from './feed';
-import { currentMenu, dishKey, effectiveMenus, lastDay, resolveDay } from './menus';
+import { currentMenu, dishKey, effectiveMenus, lastDay, resolveDay, seasons, switchSeason } from './menus';
 import { servesPork } from './recipes';
 import { computeStreak, type StreakInfo } from './streak';
 import type { Closure, DishInfo, Feed, LangPack, Menu, RemoteClosure, SeasonRecipes } from './types';
@@ -27,8 +27,10 @@ export class Model {
   readonly names: DisplayNames;
   private readonly remote: RemoteClosure[];
   private readonly cache = new Map<ISODate, DayContent | null>();
-  /** I due menu da cui si compone un menu derivato (creati alla prima richiesta). */
-  private parts: { base: Model | null; substitute: Model | null } | null = null;
+  /** I due menu da cui si compone un menu derivato, per id del derivato (creati alla prima richiesta). */
+  private readonly parts = new Map<string, { base: Model | null; substitute: Model | null }>();
+  /** Il menu scelto (per primo) e, per ogni altra stagione, lo stesso menu: stessa dieta, o lo standard dove la dieta non c'è. */
+  readonly seasonMenus: Menu[];
 
   constructor(
     readonly data: StaticData,
@@ -40,6 +42,10 @@ export class Model {
   ) {
     this.menus = effectiveMenus(data.menus, feed.config);
     this.menu = currentMenu(this.menus, selectedMenuId, today);
+    const chosen = this.menu;
+    this.seasonMenus = chosen
+      ? [chosen, ...seasons(this.menus).filter((s) => s.season !== chosen.season).flatMap((s) => switchSeason(this.menus, chosen, s.season) ?? [])]
+      : [];
     this.names = new DisplayNames(pack, language);
     this.remote = remoteClosures(feed);
   }
@@ -77,10 +83,28 @@ export class Model {
     return result;
   }
 
-  /** I menu le cui variazioni della mensa riguardano questo: lui stesso o, per un menu derivato, quelli da cui nasce. */
+  /** Il menu in vigore in `date`: ogni giorno usa quello della sua stagione, anche prima o dopo il cambio. `null` se nessuno la copre. */
+  private covering(date: ISODate): Menu | null {
+    return this.seasonMenus.find((m) => date >= m.validFrom && date <= lastDay(m)) ?? null;
+  }
+
+  /** Il menu da nominare per `date`: quello in vigore; se nessuno la copre, l'ultimo iniziato prima o, prima di tutti, il primo che inizierà. */
+  menuOn(date: ISODate): Menu | null {
+    const inOrder = [...this.seasonMenus].sort((a, b) => (a.validFrom < b.validFrom ? -1 : 1));
+    return this.covering(date) ?? inOrder.filter((m) => m.validFrom <= date).pop() ?? inOrder[0] ?? null;
+  }
+
+  /** Il primo e l'ultimo giorno coperti da una stagione qualsiasi del menu scelto. */
+  get span(): [ISODate, ISODate] | null {
+    if (!this.seasonMenus.length) return null;
+    const from = this.seasonMenus.map((m) => m.validFrom).sort();
+    const to = this.seasonMenus.map(lastDay).sort();
+    return [from[0], to[to.length - 1]];
+  }
+
+  /** I menu le cui variazioni della mensa riguardano questo, in ogni stagione: lui stesso o, per un menu derivato, quelli da cui nasce. */
   get sources(): string[] {
-    const d = this.menu?.derived;
-    return d ? [d.base, d.substitute] : this.menu ? [this.menu.id] : [];
+    return this.seasonMenus.flatMap((m) => (m.derived ? [m.derived.base, m.derived.substitute] : [m.id]));
   }
 
   private sibling(id: string): Model | null {
@@ -92,13 +116,14 @@ export class Model {
    * sostituito da quello che il menu «Senza carne» prevede nella stessa posizione. Un piatto eliminato dalla mensa non si sostituisce
    * (non si serve comunque). Un piatto fuori catalogo introdotto da una variazione si riconosce solo dal nome nella lingua in uso.
    */
-  private computeDerived(date: ISODate): DayContent | null {
-    const rule = this.menu!.derived!;
-    this.parts ??= { base: this.sibling(rule.base), substitute: this.sibling(rule.substitute) };
-    const standard = this.parts.base?.content(date);
+  private computeDerived(menu: Menu, date: ISODate): DayContent | null {
+    const rule = menu.derived!;
+    const parts = this.parts.get(menu.id) ?? { base: this.sibling(rule.base), substitute: this.sibling(rule.substitute) };
+    this.parts.set(menu.id, parts);
+    const standard = parts.base?.content(date);
     if (!standard) return null;
-    const alternative = this.parts.substitute?.content(date);
-    const recipes = this.recipes();
+    const alternative = parts.substitute?.content(date);
+    const recipes = this.recipes(menu);
     const entries = standard.entries.map((e): DishEntry => {
       if (e.deleted) return e;
       const key = e.recipeKey ?? (e.replaced ? dishKey(e.text) : e.originalKey);
@@ -110,9 +135,9 @@ export class Model {
   }
 
   private compute(date: ISODate): DayContent | null {
-    const menu = this.menu;
+    const menu = this.covering(date);
     if (!menu || this.closure(date)) return null;
-    if (menu.derived) return this.computeDerived(date);
+    if (menu.derived) return this.computeDerived(menu, date);
     const moves = effectiveMoves(this.feed, menu.season);
     const day = resolveDay(menu, date, moveSources(moves));
     if (!day) return null;
@@ -127,15 +152,15 @@ export class Model {
   }
 
   streak(date: ISODate, food: Food): StreakInfo | null {
-    const menu = this.menu;
-    if (!menu || !this.content(date)) return null;
-    return computeStreak(date, menu.validFrom, lastDay(menu), (d) => {
+    const span = this.span;
+    if (!span || !this.content(date)) return null;
+    return computeStreak(date, span[0], span[1], (d) => {
       const c = this.content(d);
       return !!c && hasFood(c, food);
     });
   }
 
-  recipes(): SeasonRecipes | undefined {
-    return this.menu ? this.data.recipes[this.menu.season] : undefined;
+  recipes(menu: Menu | null = this.menu): SeasonRecipes | undefined {
+    return menu ? this.data.recipes[menu.season] : undefined;
   }
 }

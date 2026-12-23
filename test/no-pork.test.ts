@@ -18,6 +18,7 @@ const BASE = 'autunnale-2026';
 const NO_CARNE = `${BASE}--no-carne`;
 const NO_PORK = `${BASE}--no-maiale`;
 const LONZA = 'lonza di maiale con salsa alle carote';
+const WINTER_LONZA = 'lonza di maiale al limone';
 const START = '2026-11-02';
 
 const model = (id: string, feed: Feed = EMPTY_FEED, pack = EMPTY_PACK, lang = 'it') => new Model(data, feed, pack, lang, id, START);
@@ -53,7 +54,7 @@ describe('menu «Senza maiale»', () => {
     expect(all.length).toBeGreaterThan(150);
     const diff = all.filter((d) => texts(standard, d).join('|') !== texts(noPork, d).join('|'));
     // gli unici giorni diversi sono quelli in cui il menu standard ha la lonza (una volta ogni 5 settimane)
-    expect(diff).toEqual(all.filter((d) => standard.content(d)!.entries.some((e) => e.originalKey === LONZA)));
+    expect(diff).toEqual(all.filter((d) => standard.content(d)!.entries.some((e) => e.originalKey === LONZA || e.originalKey === WINTER_LONZA)));
     expect(diff.length).toBeGreaterThan(3);
     for (const d of all) expect(noPork.content(d)!.day.week).toBe(standard.content(d)!.day.week);
   });
@@ -121,7 +122,7 @@ describe('riconoscere il maiale (rete di sicurezza sui dati)', () => {
   it('nel catalogo solo la lonza è di maiale: un piatto nuovo non marcato farebbe fallire questo test', () => {
     const recipes = data.recipes[BASE];
     const pork = Object.keys(data.dishes).filter((k) => servesPork(recipes, k));
-    expect(pork.sort()).toEqual([LONZA, `${LONZA} s farina`]);
+    expect(pork.sort()).toEqual([WINTER_LONZA, `${WINTER_LONZA} s farina`, LONZA, `${LONZA} s farina`]);
   });
   it('riconosce il maiale dal nome e dagli ingredienti, non solo dal flag', () => {
     expect(servesPork(undefined, 'pizza al prosciutto cotto')).toBe(true);

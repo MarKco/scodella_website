@@ -61,8 +61,9 @@ describe('dishKey', () => {
 
 describe('menu', () => {
   it('assembla base e diete senza scartare nulla', () => {
-    expect(menus).toHaveLength(13); // 12 tabelle del Comune + «Senza maiale», che si ricava dal menu «Senza carne»
-    expect(menus.filter((m) => m.diet === null)).toHaveLength(1);
+    expect(menus).toHaveLength(26); // per ognuna delle 2 stagioni: 12 tabelle del Comune + «Senza maiale», che si ricava dal menu «Senza carne»
+    expect(new Set(menus.map((m) => m.id)).size).toBe(26);
+    expect(menus.filter((m) => m.diet === null).map((m) => m.id)).toEqual(['autunnale-2026', 'invernale-2027']);
     expect(noCarne.restrictions).toContain('MEAT');
   });
 
@@ -79,9 +80,14 @@ describe('menu', () => {
   it('weekend, prima dell\'inizio e dopo la fine non hanno menu', () => {
     expect(resolveDay(base, '2026-11-07')).toBeNull();
     expect(resolveDay(base, '2026-10-30')).toBeNull();
-    expect(lastDay(base)).toBe('2027-06-30');
-    expect(resolveDay(base, '2027-07-01')).toBeNull();
-    expect(resolveDay(base, '2027-06-30')).not.toBeNull();
+    expect(lastDay(base)).toBe('2027-01-10');
+    expect(resolveDay(base, '2027-01-08')).not.toBeNull();
+    expect(resolveDay(base, '2027-01-11')).toBeNull();
+    // l'invernale non ha ancora una fine: vale fino al 30 giugno
+    const winter = menus.find((m) => m.id === 'invernale-2027')!;
+    expect(lastDay(winter)).toBe('2027-06-30');
+    expect(resolveDay(winter, '2027-07-01')).toBeNull();
+    expect(resolveDay(winter, '2027-06-30')).not.toBeNull();
   });
 
   it('la dieta eredita le settimane del base e cambia solo i piatti previsti', () => {
@@ -103,9 +109,11 @@ describe('menu', () => {
     expect(currentMenu(menus, null, '2026-11-09')!.id).toBe('autunnale-2026');
     expect(currentMenu(menus, noCarne.id, '2026-11-09')!.id).toBe(noCarne.id);
     expect(currentMenu(menus, 'sparito', '2026-11-09')!.id).toBe('autunnale-2026');
-    expect(selectableSeasons(menus, '2026-11-09')).toHaveLength(1);
+    expect(currentMenu(menus, noCarne.id, '2027-01-11')!.id).toBe('invernale-2027--no-carne');
+    expect(selectableSeasons(menus, '2026-11-09')).toHaveLength(2);
+    expect(selectableSeasons(menus, '2027-01-11').map((m) => m.id)).toEqual(['invernale-2027']);
     const cut = effectiveMenus(menus, { menuValidity: { 'autunnale-2026': '2026-12-18' } });
-    expect(cut.every((m) => lastDay(m) === '2026-12-18')).toBe(true);
+    expect(cut.filter((m) => m.season === 'autunnale-2026').every((m) => lastDay(m) === '2026-12-18')).toBe(true);
     expect(resolveDay(cut[0], '2026-12-21')).toBeNull();
   });
 });

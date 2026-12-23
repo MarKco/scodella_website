@@ -3,7 +3,6 @@
 // chi si abbona lo rilegge da solo. Logica pura: gli stessi `Model` e feed del sito, quindi nessuna regola duplicata.
 import { addDays, isWeekend, type ISODate } from './dates';
 import type { DishEntry } from './content';
-import { lastDay } from './menus';
 import type { Model } from './model';
 import type { Feed } from './types';
 
@@ -56,14 +55,15 @@ const utc = (ms: number): string => new Date(ms).toISOString().replace(/[-:]/g, 
 const compact = (d: ISODate): string => d.replace(/-/g, '');
 
 /** Per ogni giorno, l'ultimo `updatedAt` (ms) di ciò che lo riguarda nel feed: variazioni (anche ritirate), spostamenti, chiusure. */
-export function relatedStamps(feed: Feed, menuIds: string | string[], season: string, from: ISODate, to: ISODate): Map<ISODate, number> {
+export function relatedStamps(feed: Feed, menuIds: string | string[], season: string | string[], from: ISODate, to: ISODate): Map<ISODate, number> {
   const ids = Array.isArray(menuIds) ? menuIds : [menuIds];
+  const seasons = Array.isArray(season) ? season : [season];
   const stamps = new Map<ISODate, number>();
   const bump = (d: ISODate, t: number) => {
     if (t > (stamps.get(d) ?? 0)) stamps.set(d, t);
   };
   for (const v of feed.variations) if (ids.includes(v.menuId)) bump(v.date, v.updatedAt);
-  for (const m of feed.moves) if (m.season === season) bump(m.date, m.updatedAt);
+  for (const m of feed.moves) if (seasons.includes(m.season)) bump(m.date, m.updatedAt);
   for (const c of feed.config.closures ?? []) {
     if (c.to < c.from) continue;
     for (let d = c.from < from ? from : c.from, end = c.to > to ? to : c.to, i = 0; d <= end && i < 62; d = addDays(d, 1), i++) bump(d, c.updatedAt);
@@ -86,8 +86,9 @@ export function buildCalendar(opts: CalendarOptions): string {
   const menu = model.menu;
   if (!menu) throw new Error('nessun menu per il calendario');
   const feed = model.feed;
-  const end = lastDay(menu);
-  const stamps = relatedStamps(feed, model.sources, menu.season, menu.validFrom, end);
+  // Il calendario prosegue nelle stagioni successive (stessa dieta): chi si è abbonato d'autunno trova anche l'inverno, allo stesso indirizzo.
+  const end = model.span![1];
+  const stamps = relatedStamps(feed, model.sources, model.seasonMenus.map((m) => m.season), menu.validFrom, end);
   const dtstamp = utc(feed.updatedAt || opts.now || 0);
   const title = model.names.menuTitle(menu);
   const lines: string[] = [];
@@ -129,7 +130,7 @@ export function buildCalendar(opts: CalendarOptions): string {
         else if (e.instead) desc.push(`• ${e.text} (al posto di: ${e.instead})`);
         else desc.push(`• ${e.text}`);
       }
-      desc.push('', `Settimana ${c.day.week} · ${model.names.menu(menu)}`);
+      desc.push('', `Settimana ${c.day.week} · ${model.names.menu(model.menuOn(d) ?? menu)}`);
       if (c.moved) desc.push(`Si serve il menu di ${c.moved.from}${c.moved.note ? `: ${c.moved.note}` : ''} (spostamento comunicato dalla mensa).`);
     }
     desc.push('', `Tutto il menu: ${link}`);

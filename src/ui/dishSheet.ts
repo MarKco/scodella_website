@@ -16,13 +16,15 @@ const allergenLabel = (ctx: Ctx, code: string) => {
 
 export function openDishSheet(ctx: Ctx, e: DishEntry, date: ISODate): void {
   const { i18n, model } = ctx;
+  // Il menu del giorno del piatto: può essere di un'altra stagione rispetto a quello di oggi.
+  const menu = model.menuOn(date);
   const body: Node[] = [];
   const shown = e.deleted ? e.original : e.text;
 
   const meta = h('div', { class: 'sheet-meta' }, pill(i18n.t(`category_${e.category.toLowerCase()}`)));
   if (e.kind) meta.append(pill(i18n.t(`kind_${e.kind.toLowerCase()}`), 'pill-kind'));
   if (e.eggs && !e.deleted) meta.append(pill(`🥚 ${i18n.t('allergen_eggs')}`));
-  if (model.menu?.diet) meta.append(pill(model.names.menuTitle(model.menu)));
+  if (menu?.diet) meta.append(pill(model.names.menuTitle(menu)));
   body.push(meta);
 
   if (e.replaced) body.push(h('p', { class: 'muted' }, i18n.t('dish_replaced_original', ''), h('s', null, e.original)));
@@ -31,11 +33,11 @@ export function openDishSheet(ctx: Ctx, e: DishEntry, date: ISODate): void {
   if (e.canteenAt) body.push(h('p', { class: 'muted small' }, i18n.t('dish_variation_note', i18n.dateLong(todayISO(new Date(e.canteenAt))))));
   if (e.note && !e.deleted) body.push(h('p', { class: 'dish-note' }, e.note));
 
-  const found = e.recipeKey && model.menu ? findRecipe(model.recipes(), model.menu, e.recipeKey) : null;
-  if (found && model.menu) {
+  const found = e.recipeKey && menu ? findRecipe(model.recipes(menu), menu, e.recipeKey) : null;
+  if (found && menu) {
     const { recipe } = found;
-    const season = model.menu.season;
-    const seasonRecipes = model.recipes()!;
+    const season = menu.season;
+    const seasonRecipes = model.recipes(menu)!;
     body.push(
       h(
         'section',
@@ -77,9 +79,9 @@ export function openDishSheet(ctx: Ctx, e: DishEntry, date: ISODate): void {
   } else if (!e.deleted) {
     body.push(h('p', { class: 'muted' }, i18n.t('dish_ingredients_none')));
   }
-  if (model.menu) {
+  if (menu) {
     body.push(
-      h('a', { class: 'btn text', href: issueUrl({ menu: model.menu.id, date, lang: i18n.lang }), target: '_blank', rel: 'noopener noreferrer' }, i18n.t('report_day'), icon('external', 16)),
+      h('a', { class: 'btn text', href: issueUrl({ menu: menu.id, date, lang: i18n.lang }), target: '_blank', rel: 'noopener noreferrer' }, i18n.t('report_day'), icon('external', 16)),
     );
   }
   openSheet(shown, body, i18n.t('close'));

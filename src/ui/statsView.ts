@@ -1,6 +1,5 @@
 import { h } from '../dom';
 import { addDays, type ISODate } from '../domain/dates';
-import { lastDay } from '../domain/menus';
 import { CATEGORIES } from '../domain/types';
 import { computeStats, type Counted } from '../domain/stats';
 import type { Ctx } from './ctx';
@@ -9,11 +8,11 @@ type Period = '7' | '30' | '90' | 'year' | 'all';
 const PERIODS: Period[] = ['7', '30', '90', 'year', 'all'];
 
 function range(ctx: Ctx, period: Period): [ISODate, ISODate] {
-  const menu = ctx.model.menu;
+  const span = ctx.model.span;
   const today = ctx.today;
   if (period === '7' || period === '30' || period === '90') return [addDays(today, -(+period - 1)), today];
-  if (!menu) return [today, today];
-  if (period === 'all') return [menu.validFrom, lastDay(menu)];
+  if (!span) return [today, today];
+  if (period === 'all') return span;
   const y = +today.slice(0, 4);
   const startYear = +today.slice(5, 7) >= 9 ? y : y - 1;
   return [`${startYear}-09-01`, `${startYear + 1}-06-30`];

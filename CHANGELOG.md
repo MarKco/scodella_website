@@ -1,6 +1,8 @@
 # Changelog
 
 ## Non ancora rilasciato
+- **Menu invernale 2027** (dall'11 gennaio 2027), standard e tutte le diete. **Ogni giorno usa il menu della sua stagione**, con la stessa dieta: si
+  possono sfogliare i giorni prima e dopo il cambio. I calendari .ics dell'autunnale proseguono con l'invernale allo stesso indirizzo.
 - **Nuovo menu «Senza maiale»**, selezionabile come le altre diete (selettori, vista «Tutti», calendario .ics): è il menu standard e dove c'è un piatto
   di maiale si serve quello del menu «Senza carne», come indica il Comune di Venezia. Nei giorni interessati (oggi un lunedì ogni 5 settimane)
   il piatto dice «Sostituisce: …» (con il nome del piatto standard barrato), e una nota spiega che il menu è ricostruito dal sito, con il link alla regola del Comune. Segue le variazioni

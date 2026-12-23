@@ -23,7 +23,7 @@ function whyNoCanteen(ctx: Ctx, date: ISODate): string {
   const closure = model.closure(date);
   if (closure) return closure.reason || i18n.t('closure_reason_default');
   if (isWeekend(date)) return i18n.t('reason_weekend');
-  const menu = model.menu;
+  const menu = model.menuOn(date);
   if (menu && date < menu.validFrom) return i18n.t('reason_not_started');
   if (menu && date > lastDay(menu)) return i18n.t('reason_ended');
   return i18n.t('reason_generic');
@@ -164,7 +164,7 @@ export function closedCard(ctx: Ctx, date: ISODate): HTMLElement {
 
 function unavailableCard(ctx: Ctx, date: ISODate): HTMLElement {
   const { i18n, model } = ctx;
-  const menu = model.menu;
+  const menu = model.menuOn(date);
   let text = i18n.t('menu_none');
   if (menu) {
     const name = model.names.menuTitle(menu);
@@ -238,7 +238,7 @@ export function dayView(ctx: Ctx, date: ISODate, noticeFor?: ISODate): HTMLEleme
   }
   main.append(h('ul', { class: 'card dishes' }, content.entries.map((e) => dishRow(ctx, e, date))));
   // «Senza maiale» non è una tabella del Comune: si dice che lo ricostruisce il sito e da quale regola.
-  if (model.menu?.derived) {
+  if (model.menuOn(date)?.derived) {
     main.append(h('p', { class: 'muted small derived-note' }, i18n.t('no_pork_note'), ' ', h('a', { href: NO_PORK_SOURCE, target: '_blank', rel: 'noopener noreferrer' }, i18n.t('no_pork_source'))));
   }
 

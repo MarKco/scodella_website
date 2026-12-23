@@ -62,10 +62,11 @@ nei calendari. Il nome tradotto sta nei testi del sito (`diet_no_pork_*`), non n
 
 ## Calendario in abbonamento
 
-L'Action genera ogni volta, prima del build, un file per ognuno dei 13 menu (`https://scodella.eu/calendars/<menu>.ics`)
+L'Action genera ogni volta, prima del build, un file per ogni menu di ogni stagione (`https://scodella.eu/calendars/<menu>.ics`)
 con `npm run calendars` (script `scripts/build-calendars.ts`, che usa gli stessi moduli del sito: nessuna regola duplicata). Il file ha un
 evento «tutto il giorno» per ogni giorno di mensa, con i piatti, le variazioni («al posto di…»), gli spostamenti e le chiusure.
 
+- Il calendario **prosegue nelle stagioni successive** (stessa dieta): chi si è abbonato d'autunno trova anche l'inverno, allo stesso indirizzo.
 - `UID` stabile e `SEQUENCE` che sale a ogni variazione o ritiro che riguarda il giorno: i client rileggono l'evento.
 - Nei giorni variati c'è un avviso alle 7:00 (`VALARM`). Per riceverlo su iPhone, nelle impostazioni del calendario sottoscritto si disattiva
   «Rimuovi avvisi». Google Calendar non mostra gli avvisi dei calendari sottoscritti e li aggiorna con calma (anche dopo 24 ore).

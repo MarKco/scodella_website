@@ -42,7 +42,9 @@ const menuDir = join(assets, 'menus');
 const menus = readdirSync(menuDir)
   .filter((f) => f.endsWith('.json'))
   .sort()
-  .map((f) => readJson(join(menuDir, f)));
+  .map((f) => readJson(join(menuDir, f)))
+  // «Senza maiale» il sito lo ricostruisce da sé (`assembleMenus`): col file dell'app comparirebbe due volte.
+  .filter((m) => m.diet !== 'no-maiale');
 writeJson(join(out, 'menus.json'), menus);
 
 // --- piatti, chiusure --------------------------------------------------------------------------------------------

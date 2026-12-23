@@ -239,7 +239,7 @@ const THEME_ICON: Record<ThemeChoice, string> = { system: '◐', light: '☀', d
 
 /** Barra laterale (solo desktop, ≥ 1024 px): navigazione, lingua e tema sempre a portata di mano. */
 function sidebar(route: Route | null, c: Ctx): HTMLElement {
-  const menu = state.model.menu;
+  const menu = route && 'date' in route ? state.model.menuOn(route.date) : state.model.menu;
   const next = THEME_CYCLE[(THEME_CYCLE.indexOf(state.prefs.theme) + 1) % THEME_CYCLE.length];
   return h(
     'aside',
@@ -283,7 +283,7 @@ function withoutSimulation(): string {
 
 function shell(route: Route | null, view: HTMLElement): HTMLElement {
   const c = ctx();
-  const menu = state.model.menu;
+  const menu = route && 'date' in route ? state.model.menuOn(route.date) : state.model.menu;
   const banner = playBanner(c);
   const sim = simulatedToday();
   return h(
